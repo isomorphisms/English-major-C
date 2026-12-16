@@ -71,7 +71,7 @@ Source tables can contain errors; the audit records the discrepancies found.
   and [its bit operations](../../arm/thumb/Exactly%20how%20register%20bits%20are%20rearranged.english)
   show the repository's prior precise operation style. A DEX register is not
   an ARM register and an ART lowering needs a separate raw-machine account.
-- [The canonical Idriç direct-DEX backend](https://github.com/isomorphisms/android-NDK/blob/main/dex/idric/src/Backend/DEX/README.md)
+- [The canonical Idriç direct-DEX backend](https://github.com/isomorphisms/android-NDK/blob/android-NDK/dex/idric/src/Backend/DEX/README.md)
   provides the checked-source-to-DEX path and adjacent ANF, plan, smali and DEX
   evidence files. This catalogue is independent of that backend's subset and
   does not extend it.
