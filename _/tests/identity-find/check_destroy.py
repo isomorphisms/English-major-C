@@ -102,6 +102,8 @@ def run_case(elf, function, case):
         if machine.reg_read(UC_ARM_REG_SP) % 8:
             raise AssertionError('callback stack is not eight-byte aligned')
         check_ring()
+        if repaired != set(repairs):
+            raise AssertionError('release preceded both neighbor repairs')
         if machine.mem_read(base, link_offset) != original_fields[base]:
             raise AssertionError('identity fields changed before release')
         if struct.unpack('<II', machine.mem_read(base + link_offset, 8)) != (0x100, 0x122):
@@ -114,6 +116,13 @@ def run_case(elf, function, case):
             return
         if any(byte not in writable for byte in range(address, address + width)):
             raise AssertionError(f'unexpected write at {address:#x} width {width}')
+        # Compare every store with the caller's original neighbors. A later
+        # correct write must never hide a transient pointer to an object.
+        for slot, target in repairs.items():
+            if address < slot + 4 and address + width > slot:
+                if address != slot or width != 4 or value != target:
+                    raise AssertionError(f'invalid neighbor store at {address:#x}: {value:#x}')
+                repaired.add(slot)
         writes.append((address, width, value))
 
     cpu.hook_add(UC_HOOK_CODE, instruction)
@@ -122,9 +131,12 @@ def run_case(elf, function, case):
         match = next((i for i, (_, number) in enumerate(live) if number == wanted), None)
         wanted_base = None
         writable = set()
+        repairs, repaired = {}, set()
         if match is not None:
             ring = [head] + [base + link_offset for base, _ in live]
             index = match + 1
+            previous, following = ring[index - 1], ring[(index + 1) % len(ring)]
+            repairs = {previous: following, following + 4: previous}
             wanted_base, _ = live.pop(match)
             for start, count in [(ring[index - 1], 4), (ring[(index + 1) % len(ring)] + 4, 4),
                                  (wanted_base + link_offset, size - link_offset)]:
@@ -165,7 +177,10 @@ def check(ndk, out):
     records = [row for function in ['english_identity_destroy', 'identity_destroy']
                for case in CASES for row in run_case(elf, function, case)]
     (out / 'trace.txt').write_text(''.join(records))
+    repair = 'Store exactly four bytes from "predecessor link" at 4 bytes beyond the address in "requested id or successor link".'
+    wrong = repair.replace('"predecessor link"', '"sentinel or containing identity"')
     mutations = [
+        ('transient-object', repair, wrong + '\n' + repair, 'invalid neighbor store'),
         ('skip-backlink', 'Store exactly four bytes from "predecessor link" at 4 bytes beyond the address in "requested id or successor link".', '', 'ring links differ'),
         ('wrong-release', 'Call the function named "identity_release"', 'Copy "predecessor link" into "sentinel or containing identity" without changing the condition flags.\nCall the function named "identity_release"', 'wrong release address'),
         ('retain-next', 'Put 256 into the low sixteen bits', 'Put 257 into the low sixteen bits', 'retired link markers differ'),
