@@ -31,3 +31,10 @@ A successful call requires a valid name string. The C specimen defines no
 general error result for a bad name pointer. A null pointer is tested only
 on the duplicate and allocation-failure paths, where neither program reads
 it. Allocation and log notification are freestanding callbacks in this test.
+
+Both implementations initialize the payload and both new link fields before
+the first live neighbor points at the allocation. The test adapter uses a
+compiler barrier to make the C store order observable under optimization.
+The caller checks each publication, including the backlink. It rejects a
+temporary object pointer even when the next store repairs it. This test
+covers single-threaded instruction order only.

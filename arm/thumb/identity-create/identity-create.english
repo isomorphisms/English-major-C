@@ -52,9 +52,9 @@ Replace the execution index with the instruction named "copy another name byte".
 Name the following instruction "insert at the front".
 Add 28 to "argument or allocated identity" and put the result into "remaining capacity or new link" without changing the condition flags.
 Load exactly four bytes from the address in "sentinel" into "byte value or old first link".
-Store exactly four bytes from "remaining capacity or new link" at 4 bytes beyond the address in "byte value or old first link".
 Store exactly four bytes from "byte value or old first link" at 0 bytes beyond the address in "remaining capacity or new link".
 Store exactly four bytes from "sentinel" at 4 bytes beyond the address in "remaining capacity or new link".
+Store exactly four bytes from "remaining capacity or new link" at 4 bytes beyond the address in "byte value or old first link".
 Store exactly four bytes from "remaining capacity or new link" at 0 bytes beyond the address in "sentinel".
 Copy "requested id" into "argument or allocated identity" without changing the condition flags.
 Copy "original name" into "id argument or source cursor" without changing the condition flags.

@@ -86,12 +86,12 @@ english_instruction_insert_at_the_front:
     @ English line 53: Add 28 to "argument or allocated identity" and put the result into "remaining capacity or new link" without changing the condition flags.
     ldr.w r12, [r4]
     @ English line 54: Load exactly four bytes from the address in "sentinel" into "byte value or old first link".
-    str.w r3, [r12, #4]
-    @ English line 55: Store exactly four bytes from "remaining capacity or new link" at 4 bytes beyond the address in "byte value or old first link".
     str.w r12, [r3, #0]
-    @ English line 56: Store exactly four bytes from "byte value or old first link" at 0 bytes beyond the address in "remaining capacity or new link".
+    @ English line 55: Store exactly four bytes from "byte value or old first link" at 0 bytes beyond the address in "remaining capacity or new link".
     str.w r4, [r3, #4]
-    @ English line 57: Store exactly four bytes from "sentinel" at 4 bytes beyond the address in "remaining capacity or new link".
+    @ English line 56: Store exactly four bytes from "sentinel" at 4 bytes beyond the address in "remaining capacity or new link".
+    str.w r3, [r12, #4]
+    @ English line 57: Store exactly four bytes from "remaining capacity or new link" at 4 bytes beyond the address in "byte value or old first link".
     str.w r3, [r4, #0]
     @ English line 58: Store exactly four bytes from "remaining capacity or new link" at 0 bytes beyond the address in "sentinel".
     mov.w r0, r5

@@ -110,6 +110,23 @@ def exercise(elf, function):
         if 'allocate' not in events or any(byte not in permitted for byte in range(address, address + width)):
             raise AssertionError(f'unexpected write at {address:#x} during creation')
 
+        if base <= address and address + width <= base + size:
+            initialized.update(range(address, address + width))
+            return
+        if address not in (head, first + 4) or width != 4 or value != base + link_offset:
+            raise AssertionError(f'invalid published link at {address:#x}: {value:#x}')
+        # The first backlink makes the allocation visible to reverse readers.
+        if not set(range(base, base + 25)).issubset(initialized):
+            raise AssertionError('published before identity initialization')
+        if machine.mem_read(base, 20) != fields:
+            raise AssertionError('wrong stored name at publication')
+        if machine.mem_read(base + id_offset, 4) != struct.pack('<I', key):
+            raise AssertionError('wrong stored id at publication')
+        if machine.mem_read(base + 24, 1) != b'\0':
+            raise AssertionError('busy flag was not cleared at publication')
+        if machine.mem_read(base + link_offset, 8) != struct.pack('<II', first, head):
+            raise AssertionError('publication preceded link initialization')
+
     cpu.hook_add(UC_HOOK_CODE, instruction)
     cpu.hook_add(UC_HOOK_MEM_WRITE, observe_write)
     for index, (key, text, available, result) in enumerate(CASES):
@@ -122,6 +139,7 @@ def exercise(elf, function):
             cpu.mem_write(name_pointer, text)
         expected = live
         permitted = set()
+        initialized = set()
         if result == 0:
             cpu.mem_map(base & ~4095, 4096)
             cpu.mem_write(base, b'\xa5' * size)
@@ -171,10 +189,15 @@ def check(ndk, out):
     command([ndk_bin / 'llvm-objdump', '-dr', image], out / 'disassembly.txt')
     observations = exercise(image, 'english_identity_create') + exercise(image, 'identity_create')
     (out / 'calls.txt').write_text('\n'.join(observations) + '\n')
+    publish = 'Store exactly four bytes from "remaining capacity or new link" at 4 bytes beyond the address in "byte value or old first link".'
+    wrong = publish.replace('"remaining capacity or new link"', '"argument or allocated identity"')
+    initialize = 'Store exactly four bytes from "sentinel" at 4 bytes beyond the address in "remaining capacity or new link".'
     mutations = [
+        ('early-publication', initialize, publish + '\n' + initialize, 'publication preceded link initialization'),
+        ('transient-object', publish, wrong + '\n' + publish, 'invalid published link'),
         ('short-allocation', 'Put 36 into the low', 'Put 32 into the low', 'wrong allocation size'),
         ('copy-too-much', 'Put 19 into the low', 'Put 20 into the low', 'wrong stored name'),
-        ('busy-bit', 'Store the low byte of "byte value or old first link" at 24', 'Store the low byte of "byte value or old first link" at 25', 'busy flag was not cleared'),
+        ('busy-bit', 'Store the low byte of "byte value or old first link" at 24', 'Store the low byte of "byte value or old first link" at 25', 'published before identity initialization'),
         ('lose-backlink', 'Store exactly four bytes from "remaining capacity or new link" at 4 bytes beyond the address in "byte value or old first link".', '', 'incorrect ring edge'),
         ('failure-status', 'Put 2 into the low', 'Put 1 into the low', 'wrong return status'),
     ]

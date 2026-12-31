@@ -26,8 +26,11 @@ static inline char *copy_name(char *dst, const char *src, unsigned count)
 static inline void list_add(struct list_head *entry, struct list_head *head)
 {
     struct list_head *next = head->next;
-    next->prev = entry;
     entry->next = next;
     entry->prev = head;
+    /* Keep the initialized object observable at the first live store in
+       this single-threaded trace, even when the C compiler reorders writes. */
+    __asm__ volatile ("" ::: "memory");
+    next->prev = entry;
     head->next = entry;
 }
