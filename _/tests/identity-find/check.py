@@ -92,10 +92,13 @@ def run_case(elf, function, case):
         put(link + 4, links[index - 1])
     for base, number in zip(NODES, ids):
         put(base + id_offset, number)
+    first_match = next((i for i, number in enumerate(ids) if number == wanted), None)
+    if first_match != wanted_node:
+        raise AssertionError(f'{label}: caller fixture specifies the wrong first match')
     expected_reads = [head]
     for index in range(length):
         expected_reads.append(NODES[index] + id_offset)
-        if index == wanted_node:
+        if index == first_match:
             break
         expected_reads.append(NODES[index] + link_offset)
     expected_result = NODES[wanted_node] if wanted_node is not None else 0
@@ -146,15 +149,25 @@ def check(ndk, out):
         command([bin_dir / 'llvm-objdump', '-dr', artifact], out / (artifact.name + '.disassembly'))
     records = [run_case(elf, function, case) for function in ('english_identity_find', 'identity_find') for case in CASES]
     (out / 'trace.txt').write_text(''.join(records))
-    for name, old, new in [('offset', '20 bytes beyond', '24 bytes beyond'),
-                           ('container', 'Copy "containing identity"', 'Copy "current link"')]:
+    # The first and last identities are distinct allocations with the same ID.
+    # A correct address alone cannot detect traversal past a successful match.
+    copy = 'Copy "containing identity"'
+    advance = 'Load exactly four bytes from the address in "current link" into "current link".\n'
+    recover = 'Subtract 28 from "current link" and put the result into "containing identity" without changing the condition flags.\n'
+    for name, old, new, diagnostic in [
+            ('offset', '20 bytes beyond', '24 bytes beyond', 'returned'),
+            ('container', copy, 'Copy "current link"', 'returned'),
+            ('read-past-match', copy, advance + copy, 'wrong memory access sequence'),
+            ('second-duplicate', copy, advance * 2 + recover + copy, 'returned')]:
+        if source.read_text().count(old) != 1:
+            raise ValueError(f'{name}: expected exactly one mutation site')
         bad_source = out / f'{name}.english'
         bad_source.write_text(source.read_text().replace(old, new))
         mutated = build(ndk, out, bad_source, name)
         try:
             run_case(mutated, 'english_identity_find', CASES[1])
         except AssertionError as failure:
-            if 'returned' not in str(failure):
+            if diagnostic not in str(failure):
                 raise
             print(f'{name}: rejected ({failure})')
         else:
